@@ -290,7 +290,7 @@ fn test_cli_stdin() {
 
 #[test]
 fn test_cli_json_output_format() {
-    let output = run_pipe_length(&["--file", &fixtures::path("basic.csv")]);
+    let output = run_pipe_length(&["--file", &fixtures::path("basic.csv"), "--json"]);
     // Verify JSON-like structure is present
     assert!(output.contains("{"));
     assert!(output.contains("}"));
