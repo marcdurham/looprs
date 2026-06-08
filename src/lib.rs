@@ -1,5 +1,5 @@
 use csv::ReaderBuilder;
-use std::io::{self, Read};
+use std::io::{self, IsTerminal, Read};
 use std::str::FromStr;
 
 /// Represents a single pipe record from the CSV file.
@@ -92,8 +92,17 @@ pub fn load_pipes_from_file(path: &str) -> Result<Vec<Pipe>, PipeError> {
 }
 
 /// Load pipes from stdin.
+///
+/// Returns an error if stdin is a terminal (no data piped in),
+/// since that means the user likely forgot to provide a file or pipe data.
 pub fn load_pipes_from_stdin() -> Result<Vec<Pipe>, PipeError> {
     let stdin = io::stdin();
+    if stdin.is_terminal() {
+        return Err(PipeError::Io(io::Error::new(
+            io::ErrorKind::Other,
+            "No data piped to stdin. Either provide a CSV file with --file, or pipe CSV data into stdin (e.g., cat pipes.csv | pipe_length)",
+        )));
+    }
     let reader = stdin.lock();
     load_pipes_from_reader(reader)
 }
