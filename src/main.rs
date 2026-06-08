@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use clap::Parser;
-use pipe_length::{load_pipes_from_file, load_pipes_from_stdin, total_length};
+use pipe_length::{elevation_change, find_output_nodes, find_source, load_nodes_from_file, load_pipes_from_file, load_pipes_from_stdin, total_length};
 
 /// CLI arguments parsed with clap.
 #[derive(clap::Parser)]
@@ -11,6 +11,9 @@ struct Cli {
     /// Path to the CSV file (reads from stdin if not provided)
     #[arg(short, long)]
     file: Option<String>,
+    /// Path to the nodes CSV file
+    #[arg(long)]
+    nodes: Option<String>,
     /// Output results as JSON
     #[arg(long)]
     json: bool,
@@ -51,6 +54,40 @@ fn main() {
     } else {
         println!("Pipes loaded: {}", pipes.len());
         println!("Total length: {:.2} ft", total);
+    }
+
+    // Process nodes if provided
+    if let Some(nodes_path) = &cli.nodes {
+        match load_nodes_from_file(nodes_path) {
+            Ok(nodes) => {
+                println!("\nNodes loaded: {}", nodes.len());
+
+                // Print source node
+                if let Ok(source) = find_source(&nodes) {
+                    println!("Source node: {} (elevation: {:.2})", source.node_no, source.elevation);
+                }
+
+                // Print output nodes
+                let output_nodes = find_output_nodes(&nodes);
+                if !output_nodes.is_empty() {
+                    println!("\nOutput nodes:");
+                    for node in &output_nodes {
+                        println!("  Node {}: {:.2} gpm", node.node_no, node.output_flow_gpm.unwrap());
+                    }
+                }
+
+                // Print elevation change
+                if let Ok(change) = elevation_change(&nodes) {
+                    let min_elev = nodes.iter().map(|n| n.elevation).fold(f64::INFINITY, f64::min);
+                    let max_elev = nodes.iter().map(|n| n.elevation).fold(f64::NEG_INFINITY, f64::max);
+                    println!("\nElevation change: {:.2} ft (from {:.2} to {:.2})", change, min_elev, max_elev);
+                }
+            }
+            Err(e) => {
+                eprintln!("Error reading nodes file '{}': {}", nodes_path, e);
+                std::process::exit(1);
+            }
+        }
     }
 }
 

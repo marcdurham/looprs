@@ -1,0 +1,7 @@
+node_no,elevation,is_source,output_flow_gpm
+1,100.0,true,
+2,95.0,false,50.0
+3,90.0,false,30.0
+4,85.0,false,
+5,80.0,false,20.0
+6,75.0,false,

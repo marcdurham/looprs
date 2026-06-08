@@ -1,4 +1,4 @@
-use pipe_length::{load_pipes_from_file, load_pipes_from_reader, total_length, Pipe};
+use pipe_length::{elevation_change, find_output_nodes, find_source, load_nodes_from_file, load_nodes_from_reader, load_pipes_from_file, load_pipes_from_reader, total_length, Node, Pipe};
 
 
 /// Integration tests using fixture CSV files from tests/fixtures/
@@ -297,4 +297,116 @@ fn test_cli_json_output_format() {
     assert!(output.contains("\"pipe_count\""));
     assert!(output.contains("\"total_length_ft\""));
     assert!(output.contains("\"pipes\""));
+}
+
+// ── Node integration tests ──────────────────────────────────────────
+
+#[test]
+fn test_load_nodes_from_file() {
+    let nodes = load_nodes_from_file(&fixtures::path("nodes.csv")).unwrap();
+    assert_eq!(nodes.len(), 6);
+    assert_eq!(nodes[0].node_no, "1");
+    assert_eq!(nodes[0].elevation, 100.0);
+    assert!(nodes[0].is_source);
+    assert!(nodes[0].output_flow_gpm.is_none());
+
+    assert_eq!(nodes[1].node_no, "2");
+    assert_eq!(nodes[1].elevation, 95.0);
+    assert!(!nodes[1].is_source);
+    assert_eq!(nodes[1].output_flow_gpm, Some(50.0));
+
+    assert_eq!(nodes[5].node_no, "6");
+    assert_eq!(nodes[5].elevation, 75.0);
+    assert!(!nodes[5].is_source);
+    assert!(nodes[5].output_flow_gpm.is_none());
+}
+
+#[test]
+fn test_load_nodes_from_reader() {
+    let csv = "node_no,elevation,is_source,output_flow_gpm\n\
+               1,100.0,true,\n\
+               2,95.0,false,50.0\n\
+               3,90.0,false,30.0\n";
+    let nodes = load_nodes_from_reader(csv.as_bytes()).unwrap();
+    assert_eq!(nodes.len(), 3);
+    assert_eq!(nodes[0].node_no, "1");
+    assert_eq!(nodes[0].elevation, 100.0);
+    assert!(nodes[0].is_source);
+    assert!(nodes[0].output_flow_gpm.is_none());
+
+    assert_eq!(nodes[1].node_no, "2");
+    assert_eq!(nodes[1].output_flow_gpm, Some(50.0));
+
+    assert_eq!(nodes[2].node_no, "3");
+    assert_eq!(nodes[2].output_flow_gpm, Some(30.0));
+}
+
+#[test]
+fn test_load_nodes_missing_column() {
+    let result = load_nodes_from_file(&fixtures::path("missing_column.csv"));
+    assert!(result.is_err());
+}
+
+#[test]
+fn test_load_nodes_invalid_number() {
+    let result = load_nodes_from_file(&fixtures::path("invalid_number.csv"));
+    assert!(result.is_err());
+}
+
+#[test]
+fn test_load_nodes_nonexistent_file() {
+    let result = load_nodes_from_file("tests/fixtures/nonexistent_nodes.csv");
+    assert!(result.is_err());
+}
+
+#[test]
+fn test_elevation_change_integration() {
+    let nodes = load_nodes_from_file(&fixtures::path("nodes.csv")).unwrap();
+    let change = elevation_change(&nodes).unwrap();
+    // max=100.0, min=75.0, change=25.0
+    assert!((change - 25.0).abs() < f64::EPSILON);
+}
+
+#[test]
+fn test_elevation_change_empty_nodes() {
+    let nodes: Vec<Node> = vec![];
+    let result = elevation_change(&nodes);
+    assert!(result.is_err());
+}
+
+#[test]
+fn test_find_source_integration() {
+    let nodes = load_nodes_from_file(&fixtures::path("nodes.csv")).unwrap();
+    let source = find_source(&nodes).unwrap();
+    assert_eq!(source.node_no, "1");
+    assert!(source.is_source);
+}
+
+#[test]
+fn test_find_output_nodes_integration() {
+    let nodes = load_nodes_from_file(&fixtures::path("nodes.csv")).unwrap();
+    let output_nodes = find_output_nodes(&nodes);
+    assert_eq!(output_nodes.len(), 3);
+    assert_eq!(output_nodes[0].node_no, "2");
+    assert_eq!(output_nodes[1].node_no, "3");
+    assert_eq!(output_nodes[2].node_no, "5");
+}
+
+#[test]
+fn test_cli_with_nodes() {
+    let output = run_pipe_length(&["--file", &fixtures::path("basic.csv"), "--nodes", &fixtures::path("nodes.csv")]);
+    assert!(output.contains("Pipes loaded: 3"));
+    assert!(output.contains("Total length: 350.75 ft"));
+    assert!(output.contains("Nodes loaded: 6"));
+    assert!(output.contains("Source node: 1"));
+    assert!(output.contains("Output nodes:"));
+    assert!(output.contains("Elevation change: 25.00 ft"));
+}
+
+#[test]
+fn test_cli_nodes_only() {
+    let output = run_pipe_length(&["--nodes", &fixtures::path("nodes.csv")]);
+    assert!(output.contains("Nodes loaded: 6"));
+    assert!(output.contains("Source node: 1"));
+    assert!(output.contains("Elevation change: 25.00 ft"));
 }
