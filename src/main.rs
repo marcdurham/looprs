@@ -22,11 +22,15 @@ struct Cli {
 fn main() {
     let cli = Cli::parse();
 
-    let pipes = match &cli.file {
+    // Load pipes if --file is provided, or from stdin if no --file and no --nodes
+    let (pipes, total) = match &cli.file {
         Some(path) => {
             if Path::new(path).exists() {
                 match load_pipes_from_file(path) {
-                    Ok(p) => p,
+                    Ok(p) => {
+                        let t = total_length(&p);
+                        (Some(p), Some(t))
+                    }
                     Err(e) => {
                         eprintln!("Error reading file '{}': {}", path, e);
                         std::process::exit(1);
@@ -37,23 +41,34 @@ fn main() {
                 std::process::exit(1);
             }
         }
-        None => match load_pipes_from_stdin() {
-            Ok(p) => p,
-            Err(e) => {
-                eprintln!("Error reading stdin: {}", e);
-                std::process::exit(1);
+        None => {
+            // Only read from stdin if no --nodes flag is provided
+            if cli.nodes.is_some() {
+                (None, None)
+            } else {
+                match load_pipes_from_stdin() {
+                    Ok(p) => {
+                        let t = total_length(&p);
+                        (Some(p), Some(t))
+                    }
+                    Err(e) => {
+                        eprintln!("Error reading stdin: {}", e);
+                        std::process::exit(1);
+                    }
+                }
             }
-        },
+        }
     };
 
-    let total = total_length(&pipes);
-
-    if cli.json {
-        let json_output = serde_json_output(&pipes, total);
-        println!("{}", json_output);
-    } else {
-        println!("Pipes loaded: {}", pipes.len());
-        println!("Total length: {:.2} ft", total);
+    // Print pipe results if pipes were loaded
+    if let (Some(ref pipes), Some(total)) = (&pipes, total) {
+        if cli.json {
+            let json_output = serde_json_output(pipes, total);
+            println!("{}", json_output);
+        } else {
+            println!("Pipes loaded: {}", pipes.len());
+            println!("Total length: {:.2} ft", total);
+        }
     }
 
     // Process nodes if provided
