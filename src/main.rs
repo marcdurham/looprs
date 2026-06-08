@@ -11,6 +11,9 @@ struct Cli {
     /// Path to the CSV file (reads from stdin if not provided)
     #[arg(short, long)]
     file: Option<String>,
+    /// Output results as JSON
+    #[arg(long)]
+    json: bool,
 }
 
 fn main() {
@@ -42,13 +45,13 @@ fn main() {
 
     let total = total_length(&pipes);
 
-    // Print results
-    println!("Pipes loaded: {}", pipes.len());
-    println!("Total length: {:.2} ft", total);
-
-    // Also output as JSON for machine consumption
-    let json_output = serde_json_output(&pipes, total);
-    println!("{}", json_output);
+    if cli.json {
+        let json_output = serde_json_output(&pipes, total);
+        println!("{}", json_output);
+    } else {
+        println!("Pipes loaded: {}", pipes.len());
+        println!("Total length: {:.2} ft", total);
+    }
 }
 
 /// Simple JSON output without external dependencies.
