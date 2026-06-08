@@ -1,0 +1,13 @@
+[package]
+name = "pipe_length"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+csv = "1"
+thiserror = "2"
+
+[[bin]]
+name = "pipe_length"
+path = "src/main.rs"

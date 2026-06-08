@@ -1,0 +1,4 @@
+pipe_no,length_ft,start_node_no,end_node_no,internal_diameter_in
+P001,100.5,10,20,12.0
+P002,200.0,20,30,10.0
+P003,50.25,30,40,8.0
